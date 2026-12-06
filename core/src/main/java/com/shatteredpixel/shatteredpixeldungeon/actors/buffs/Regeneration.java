@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.MODSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.SpiritForm;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
@@ -84,7 +85,8 @@ public class Regeneration extends Buff {
 					delay /= SaltCube.healthRegenMultiplier();
 				}
 
-				partialRegen += 1f / delay;
+				// MOD: 0 = 关闭，1~5 = 1~5 倍回血速度（等价于把 delay 除以倍率）
+				partialRegen += MODSettings.regenSpeed() / delay;
 
 				if (partialRegen >= 1) {
 					target.HP += (int)partialRegen;

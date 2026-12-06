@@ -29,6 +29,8 @@ import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.MODContinue;
+import com.shatteredpixel.shatteredpixeldungeon.MODSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -267,7 +269,10 @@ public class Hero extends Char {
 		if (buff(ElixirOfMight.HTBoost.class) != null){
 			HT += buff(ElixirOfMight.HTBoost.class).boost();
 		}
-		
+
+		// MOD: 最大生命倍率。HT 每次都从基础值重新计算，不会重复叠加
+		HT = Math.round(HT * MODSettings.hpMultiplier());
+
 		if (boostHP){
 			HP += Math.max(HT - curHT, 0);
 		}
@@ -743,9 +748,10 @@ public class Hero extends Char {
 		}
 
 		speed = AscensionChallenge.modifyHeroSpeed(speed);
-		
-		return speed;
-		
+
+		// MOD: 移动速度倍率
+		return speed * MODSettings.moveSpeed();
+
 	}
 
 	@Override
@@ -794,10 +800,11 @@ public class Hero extends Char {
 		}
 
 		float delay = 1f;
+		float mod = MODSettings.attackSpeed();
 
 		if (!RingOfForce.fightingUnarmed(this)) {
-			
-			return delay * belongings.attackingWeapon().delayFactor( this );
+
+			return delay * belongings.attackingWeapon().delayFactor( this ) / mod;
 			
 		} else {
 			//Normally putting furor speed on unarmed attacks would be unnecessary
@@ -815,7 +822,7 @@ public class Hero extends Char {
 				delay = ((Weapon)belongings.weapon).augment.delayFactor(delay);
 			}
 
-			return delay/speed;
+			return delay / speed / mod;
 		}
 	}
 
@@ -2244,7 +2251,22 @@ public class Hero extends Char {
 			}
 			return;
 		}
-		
+
+		// MOD: 开启继续按钮时，先不真正死亡，显示带「继续」的失败画面。
+		// 英雄还没被 super.die() 销毁，背包没掉、存档没删，随时可以原地复活。
+		if (MODSettings.continueButton() && !MODContinue.pending) {
+			MODContinue.pending = true;
+			interrupt();
+			WndResurrect.instance = new Object();
+			Game.runOnRenderThread(new Callback() {
+				@Override
+				public void call() {
+					GameScene.gameOver();
+				}
+			});
+			return;
+		}
+
 		Actor.fixTime();
 		super.die( cause );
 		reallyDie( cause );

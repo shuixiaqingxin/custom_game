@@ -32,6 +32,8 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.MODContinue;
+import com.shatteredpixel.shatteredpixeldungeon.MODSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -122,6 +124,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndInfoPlant;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndInfoTrap;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndModMenu;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndUpgrade;
@@ -1544,16 +1547,25 @@ public class GameScene extends PixelScene {
 		}
 	}
 
+	// MOD: 记录失败画面创建的 UI，复活或放弃时一并清掉
+	private static Banner modGameOverBanner = null;
+	private static final ArrayList<Gizmo> modGameOverButtons = new ArrayList<>();
+
 	public static void gameOver() {
 		if (scene == null) return;
+
+		// 避免读档回到已死亡的局时重复叠加失败画面
+		clearModGameOver();
 
 		Banner gameOver = new Banner( BannerSprites.get( BannerSprites.Type.GAME_OVER ) );
 		gameOver.show( 0x000000, 2f );
 		scene.showBanner( gameOver );
+		modGameOverBanner = gameOver;
 
 		StyledButton restart = new StyledButton(Chrome.Type.GREY_BUTTON_TR, Messages.get(StartScene.class, "new"), 9){
 			@Override
 			protected void onClick() {
+				MODContinue.cancel();
 				GamesInProgress.selectedClass = Dungeon.hero.heroClass;
 				GamesInProgress.curSlot = GamesInProgress.firstEmpty();
 				ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
@@ -1575,6 +1587,7 @@ public class GameScene extends PixelScene {
 				align(uiCamera, (restart.camera.height - restart.height()) / 2 + 8 - offset)
 		);
 		scene.add(restart);
+		modGameOverButtons.add(restart);
 
 		StyledButton menu = new StyledButton(Chrome.Type.GREY_BUTTON_TR, Messages.get(WndKeyBindings.class, "menu"), 9){
 			@Override
@@ -1597,8 +1610,55 @@ public class GameScene extends PixelScene {
 				restart.bottom() + 2
 		);
 		scene.add(menu);
+		modGameOverButtons.add(menu);
+
+		// MOD: 失败后的「继续」按钮，效果等同祝福过的重生十字架
+		if (MODSettings.continueButton()) {
+			StyledButton cont = new StyledButton(Chrome.Type.GREY_BUTTON_TR,
+					Messages.get(WndModMenu.class, "continue_btn"), 9){
+				@Override
+				protected void onClick() {
+					MODContinue.revive();
+				}
+
+				@Override
+				public void update() {
+					alpha((float)Math.pow(gameOver.am, 2));
+					super.update();
+				}
+			};
+			cont.icon(Icons.get(Icons.ENTER));
+			cont.alpha(0);
+			cont.camera = uiCamera;
+			cont.setSize(Math.max(80, cont.reqWidth()), 20);
+			cont.setPos(
+					align(uiCamera, (cont.camera.width - cont.width()) / 2),
+					menu.bottom() + 2
+			);
+			scene.add(cont);
+			modGameOverButtons.add(cont);
+		}
 	}
-	
+
+	/** MOD: 清掉失败画面的横幅与按钮（复活 / 放弃本局时调用） */
+	public static void clearModGameOver(){
+		if (modGameOverBanner != null){
+			modGameOverBanner.killAndErase();
+			modGameOverBanner = null;
+		}
+		for (Gizmo g : modGameOverButtons){
+			g.killAndErase();
+		}
+		modGameOverButtons.clear();
+	}
+
+	/** MOD: 复活后立刻唤醒回合线程，不必等下一帧 */
+	public static void wakeActorThread(){
+		if (actorThread != null && actorThread.isAlive()){
+			actorThread.interrupt();
+		}
+	}
+
 	public static void bossSlain() {
 		if (Dungeon.hero.isAlive()) {
 			Banner bossSlain = new Banner( BannerSprites.get( BannerSprites.Type.BOSS_SLAIN ) );

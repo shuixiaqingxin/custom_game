@@ -104,6 +104,9 @@ public class HeroSelectScene extends PixelScene {
 		Dungeon.hero = null;
 
 		Badges.loadGlobal();
+		// MOD: 开局解锁全部职业，同时把对应的解锁徽章静默写进玩家档案
+		Badges.unlockAllHeroClasses();
+		Badges.saveGlobal();
 		Journal.loadGlobal();
 
 		insets = Game.platform.getSafeInsets(PlatformSupport.INSET_BLK).scale(1f/defaultZoom);

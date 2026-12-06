@@ -1220,6 +1220,25 @@ public class Badges {
 		}
 	}
 
+	/**
+	 * MOD: 开局静默补发五个职业解锁徽章，让徽章页也显示为已解锁。
+	 * 直接写 global、不经过 unlock() 的种子限制（这是 MOD 主动授予，不是局内成就），
+	 * 不弹任何提示；已存在时不重复标记，配合 saveGlobal() 幂等。
+	 */
+	public static void unlockAllHeroClasses(){
+		loadGlobal();
+		Badge[] badges = {
+				Badge.UNLOCK_MAGE, Badge.UNLOCK_ROGUE, Badge.UNLOCK_HUNTRESS,
+				Badge.UNLOCK_DUELIST, Badge.UNLOCK_CLERIC
+		};
+		for (Badge b : badges){
+			if (!global.contains(b)){
+				global.add(b);
+				saveNeeded = true;
+			}
+		}
+	}
+
 	public static List<Badge> filterReplacedBadges( boolean global ) {
 
 		ArrayList<Badge> badges = new ArrayList<>(global ? Badges.global : Badges.local);

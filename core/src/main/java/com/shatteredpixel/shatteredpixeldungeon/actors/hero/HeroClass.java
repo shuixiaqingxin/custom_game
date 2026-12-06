@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.MODContinue;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbility;
@@ -48,6 +49,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.warrior.He
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.warrior.Shockwave;
 import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.MerchantPouch;
+import com.shatteredpixel.shatteredpixeldungeon.items.Shovel;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
@@ -80,7 +83,6 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSp
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Catalog;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
-import com.watabou.utils.DeviceCompat;
 
 public enum HeroClass {
 
@@ -99,6 +101,9 @@ public enum HeroClass {
 
 	public void initHero( Hero hero ) {
 
+		// 新开一局时清掉上一局可能残留的「等待继续」状态
+		MODContinue.cancel();
+
 		hero.heroClass = this;
 		Talent.initClassTalents(hero);
 
@@ -110,6 +115,14 @@ public enum HeroClass {
 
 		new VelvetPouch().collect();
 		Dungeon.LimitedDrops.VELVET_POUCH.drop();
+
+		// 便携售货袋：开局携带一个，任何楼层都能打开出售界面
+		MerchantPouch pouch = new MerchantPouch();
+		if (!Challenges.isItemBlocked(pouch)) pouch.collect();
+
+		// 铲子：开局携带一把，可挖身边一格地板换物品并造出本层水面
+		Shovel shovel = new Shovel();
+		if (!Challenges.isItemBlocked(shovel)) shovel.collect();
 
 		Waterskin waterskin = new Waterskin();
 		waterskin.collect();
@@ -150,6 +163,9 @@ public enum HeroClass {
 				}
 			}
 		}
+
+		// 让持久化的 HP 上限倍率在开局就生效（构造函数里只写了 HP=HT=20）
+		hero.updateHT( true );
 
 	}
 
@@ -328,23 +344,10 @@ public enum HeroClass {
 	}
 	
 	public boolean isUnlocked(){
-		//always unlock on debug builds
-		if (DeviceCompat.isDebug()) return true;
-
-		switch (this){
-			case WARRIOR: default:
-				return true;
-			case MAGE:
-				return Badges.isUnlocked(Badges.Badge.UNLOCK_MAGE);
-			case ROGUE:
-				return Badges.isUnlocked(Badges.Badge.UNLOCK_ROGUE);
-			case HUNTRESS:
-				return Badges.isUnlocked(Badges.Badge.UNLOCK_HUNTRESS);
-			case DUELIST:
-				return Badges.isUnlocked(Badges.Badge.UNLOCK_DUELIST);
-			case CLERIC:
-				return Badges.isUnlocked(Badges.Badge.UNLOCK_CLERIC);
-		}
+		// MOD: 开局解锁全部职业，不再要求先达成对应的解锁徽章。
+		// 徽章本身也会在进入选人界面时补发（见 Badges.unlockAllHeroClasses），
+		// 所以徽章页同样显示为已解锁；这里直接返回 true 是为了不依赖存档状态。
+		return true;
 	}
 	
 	public String unlockMsg() {
